@@ -26,6 +26,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     env:
       GH_TOKEN: ${{ github.token }}
@@ -35,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
-                 --jq ".[] | select(.tag_name==\"$TAG\") | .id" | head -n1)
+                 | jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | .id' | head -n1)
           test -n "$ID" || { echo "::error::Release $TAG not found"; exit 1; }
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" \
             -F draft=false -f make_latest=true > release.json
@@ -44,17 +45,17 @@ jobs:
         run: |
           set -euo pipefail
           echo "Keeping target release: $TAG"
-          RELEASES=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate)
-          
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate > releases.json
+
           # Delete all older releases (drafts and published)
-          echo "$RELEASES" | jq -r ".[] | select(.tag_name != \"$TAG\") | .id" | while read -r id; do
+          jq -r --arg tag "$TAG" '.[] | select(.tag_name != $tag) | .id' releases.json | while read -r id; do
             [ -n "$id" ] || continue
             echo "Deleting release ID: $id"
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
           done
 
           # Delete leftover git tags for those releases
-          echo "$RELEASES" | jq -r ".[] | select(.tag_name != \"$TAG\") | .tag_name" | while read -r tag; do
+          jq -r --arg tag "$TAG" '.[] | select(.tag_name != $tag) | .tag_name' releases.json | while read -r tag; do
             [ -n "$tag" ] || continue
             echo "Deleting git tag: $tag"
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" 2>/dev/null || true
@@ -93,6 +94,10 @@ jobs:
           url = f"https://github.com/{repo}/releases/download/{quote(rel['tag_name'])}/{quote(asset['name'])}"
           date = rel["published_at"][:10]
           desc = f"YouTube {yt} + YouMod {ym}"
+          if os.path.isfile("out/Icon.png"):
+              icon_url = f"https://raw.githubusercontent.com/{repo}/sidestore/Icon.png"
+          else:
+              icon_url = "https://raw.githubusercontent.com/Tonwalter888/YouMod/main/Icon.png"
 
           app = {
               "name": "YouTube (YouMod)",
@@ -100,7 +105,7 @@ jobs:
               "developerName": owner,
               "subtitle": "YouTube + YouMod",
               "localizedDescription": desc,
-              "iconURL": f"https://raw.githubusercontent.com/{repo}/HEAD/Icon.png",
+              "iconURL": icon_url,
               # "v1" fields (older clients)...
               "version": version,
               "versionDate": date,
@@ -125,6 +130,7 @@ jobs:
           }
           with open("out/source.json", "w") as f:
               json.dump(source, f, indent=2, ensure_ascii=False)
+              f.write("\n")
           print(json.dumps(source, indent=2, ensure_ascii=False))
           PY
 

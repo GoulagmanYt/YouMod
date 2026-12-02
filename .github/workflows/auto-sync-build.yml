@@ -18,6 +18,9 @@ env:
   UPSTREAM: Tonwalter888/YouMod
   BRANCH: pre-release
 
+permissions:
+  contents: read
+
 concurrency:
   group: auto-sync-build
   cancel-in-progress: false
@@ -26,6 +29,7 @@ jobs:
   sync:
     name: Merge upstream and trigger build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout fork
         uses: actions/checkout@v7
@@ -38,9 +42,14 @@ jobs:
       - name: Merge upstream
         id: merge
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream "https://github.com/${UPSTREAM}.git"
+          if git remote get-url upstream >/dev/null 2>&1; then
+            git remote set-url upstream "https://github.com/${UPSTREAM}.git"
+          else
+            git remote add upstream "https://github.com/${UPSTREAM}.git"
+          fi
           git fetch --quiet upstream "${BRANCH}"
 
           NEW=$(git rev-list --count "HEAD..upstream/${BRANCH}")
@@ -49,9 +58,18 @@ jobs:
 
           if [ "$NEW" -gt 0 ]; then
             if ! git merge --no-edit "upstream/${BRANCH}"; then
-              git merge --abort
-              echo "::error::Merge conflict with upstream/${BRANCH}: resolve it manually."
-              exit 1
+              CONFLICTS=$(git diff --name-only --diff-filter=U)
+              OTHER_CONFLICTS=$(printf '%s\n' "$CONFLICTS" | grep -vE '^\.github/workflows/ipa\.yml$' || true)
+              if [ -n "$CONFLICTS" ] && [ -z "$OTHER_CONFLICTS" ]; then
+                echo "::warning::Auto-resolved merge conflict in .github/workflows/ipa.yml by keeping fork version; check upstream diff if new tweaks were added."
+                git checkout --ours -- .github/workflows/ipa.yml
+                git add .github/workflows/ipa.yml
+                git commit --no-edit
+              else
+                echo "::error::Merge conflict with upstream/${BRANCH} in: $(printf '%s' "$CONFLICTS" | tr '\n' ' ')"
+                git merge --abort
+                exit 1
+              fi
             fi
             git push origin "HEAD:${BRANCH}"
           fi
@@ -64,6 +82,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           IPA_URL: ${{ secrets.IPA_URL }}
         run: |
+          set -euo pipefail
+          test -n "${GH_TOKEN:-}" || { echo "::error::Missing GH_PAT secret"; exit 1; }
           test -n "$IPA_URL" || { echo "::error::Missing IPA_URL secret"; exit 1; }
           gh workflow run ipa.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" \
             -f repo="$GITHUB_REPOSITORY" \

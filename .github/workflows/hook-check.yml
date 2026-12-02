@@ -33,6 +33,7 @@ jobs:
   hook-check:
     name: Check hooks against the IPA
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout YouMod
         uses: actions/checkout@v7
@@ -328,7 +329,7 @@ jobs:
 
       - name: Upload the report (names only, no binary)
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hook-report
           path: report/

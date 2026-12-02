@@ -122,6 +122,7 @@ jobs:
   build:
     name: Build IPA with tweaks
     runs-on: macos-latest
+    timeout-minutes: 45
     permissions:
       contents: write
 
@@ -436,11 +437,15 @@ jobs:
 
       - name: Inject Tweaks Into IPA
         run: |
-          icon_arg=""
+          icon_args=()
           if [ -f custom_icon.png ]; then
-            icon_arg="-k custom_icon.png"
+            icon_args=(-k custom_icon.png)
           fi
-          cyan -i youtube.ipa -o stage.ipa -uwef *.deb -n "${{ inputs.display_name }}" -b ${{ inputs.bundle_id }} -v "${{ env.YT_VERSION }}.${{ github.run_number }}" $icon_arg
+          tweaks=(*.deb)
+          if [ -d OpenYouTubeSafariExtension.appex ]; then
+            tweaks=(OpenYouTubeSafariExtension.appex "${tweaks[@]}")
+          fi
+          cyan -i youtube.ipa -o stage.ipa -uwef "${tweaks[@]}" -n "${{ inputs.display_name }}" -b "${{ inputs.bundle_id }}" -v "${{ env.YT_VERSION }}.${{ github.run_number }}" "${icon_args[@]}"
 
       # The load commands injected by cyan (one per dylib) can exceed the padding of
       # YouTube's Mach-O header (code starts at 0x4000) and overwrite its code -> SIGILL at launch.
