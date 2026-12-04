@@ -471,6 +471,7 @@
 #define RemoveNotifyOption @"YouModRemoveNotifyOption"
 #define RemoveClearScreenOption @"YouModRemoveClearScreenOption"
 #define RemoveAddToLastQueueOption @"YouModRemoveAddToLastQueueOption"
+#define PlayQueueWithoutPremium @"YouModPlayQueueWithoutPremium"
 #define YouModVersion @"DEV"
 #define YouModCommit @"dev"
 // SponsorBlock
@@ -767,6 +768,7 @@ extern NSArray *YMDefaultTabOrder(void);
 extern void YouModShowPill(NSString *message, BOOL success);
 extern void YMToastPresent(UIView *parent, UIView *toast, BOOL persistent, NSArray<NSLayoutConstraint *> *constraints);
 extern void YMToastRelayout(UIView *parent);
+extern void YMToastNoteHeight(UIView *toast); // call from layoutSubviews: restacks when the toast's height changes
 extern void YouModCheckForUpdateManually(void);
 
 // SponsorBlock menu / voting / whitelist (SponsorBlockMenu.x)
@@ -893,6 +895,7 @@ extern void YMDownloadStart(YMFormat *video, NSArray<YMFormat *> *audioTracks, N
 extern void YMDownloadSetHandlers(void (^progress)(float fraction), void (^finish)(BOOL success, NSString *error));
 extern void YMDownloadSetQuietFailure(BOOL quiet);
 extern BOOL YMDownloadIsBusy(void);
+extern void YMDownloadCancel(void); // stops the running download; not reported as a failure
 extern NSString *YMDownloadRemainingString(void);
 
 extern void YMDownloadQueueAdd(NSString *videoID, NSString *title, NSString *channel, NSURL *thumbnailURL,
@@ -901,6 +904,8 @@ extern void YMDownloadQueueAdd(NSString *videoID, NSString *title, NSString *cha
 extern NSDictionary *YMDownloadQueuePreference(YMFormat *video, YMFormat *audio, BOOL audioOnly);
 extern NSUInteger YMDownloadQueueCount(void);
 extern void YMDownloadQueuePresent(UIViewController *presenter);
+extern NSUInteger YMPlayQueueCount(void);
+extern void YMPlayQueuePresent(UIViewController *presenter);
 
 extern NSString *YouModTitleForPlayer(YTPlayerViewController *player);
 extern NSString *YouModAuthorForPlayer(YTPlayerViewController *player);
