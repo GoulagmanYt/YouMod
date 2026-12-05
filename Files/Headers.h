@@ -87,11 +87,8 @@
 #import "Headers/ELMImageNode.h"
 #import <objc/runtime.h>
 #import "Headers/GPBMessage.h"
-
-@interface YTIGetMiniAppAdsResponse : GPBMessage
-@property (nonatomic, readonly) _Bool hasAdCommand;
-@property (nonatomic, readonly) _Bool hasDisplayAdViewModel;
-@end
+#import "Headers/YTWatchFloatingMiniplayerControlsBarView.h"
+#import "Headers/YTIGetMiniAppAdsResponse.h"
 
 #import "Headers/YTReelNonVideoContentModel.h"
 #import "Headers/GOODialogView.h"
@@ -240,6 +237,7 @@
 #import "Headers/YTISectionListMutationOperations.h"
 #import "Headers/YTTabTitlesView.h"
 #import "Headers/YTTabsView.h"
+#import "Headers/YTHomeTabPillView.h"
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
 #import <CoreMedia/CoreMedia.h>
@@ -595,6 +593,9 @@ typedef NS_ENUM(NSUInteger, GestureSection) {
 @interface YMLibraryViewController : UIViewController <UICollectionViewDataSource, UICollectionViewDelegate, UISearchBarDelegate>
 @property (nonatomic, strong) UICollectionView *collectionView;
 @property (nonatomic, strong) UISearchBar *searchBar;
+@property (nonatomic, strong) NSLayoutConstraint *searchBarTrailingToButtonsConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *searchBarTrailingExpandedConstraint;
+@property (nonatomic, assign) BOOL isSearchBarExpanded;
 @property (nonatomic, strong) YTQTMButton *sortButton;
 @property (nonatomic, strong) YTQTMButton *queueButton;
 @property (nonatomic, strong) YTQTMButton *settingsButton;
