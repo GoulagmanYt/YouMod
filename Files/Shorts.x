@@ -117,6 +117,7 @@ static void YouModRemoveShortsOverlayButton(_ASDisplayView *dpView) {
     %orig;
     if (IS_ENABLED(HideShortsTopbar)) self.hidden = YES;
 }
+- (void)setHidden:(BOOL)arg { %orig(IS_ENABLED(HideShortsTopbar) ? YES : arg); }
 %end
 
 %hook YTPausedStateCarouselView
