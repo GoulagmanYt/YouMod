@@ -1192,7 +1192,8 @@ static UIImage *YMGrayCircle(CGFloat diameter) {
 
 // Menu row that pushes a page: leading YT icon (RTL-mirrored), title, chevron.
 - (UITableViewCell *)navCellForItem:(YMSettingsItem *)item tableView:(UITableView *)tableView {
-    BOOL isSidebarRow = [YMHelpers isPadHardware] && self.ymIsSplitSidebar;
+    // The split sidebar is only in two-pane mode (off in the iPhone fallback layout).
+    BOOL isSidebarRow = self.ymIsSplitSidebar;
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
     cell.backgroundColor = [UIColor clearColor];
     cell.selectionStyle = isSidebarRow ? UITableViewCellSelectionStyleNone : UITableViewCellSelectionStyleDefault;
@@ -2132,9 +2133,10 @@ static NSString * const kYMOverlayButtonIDs[] = {
     @"share.video",
     @"loop.video",
     @"caption.video",
-    @"sleep.timer"
+    @"sleep.timer",
+    @"pip.video"
 };
-static const NSInteger kYMOverlayButtonCount = 9;
+static const NSInteger kYMOverlayButtonCount = 10;
 
 @interface YMOverlayButtonOrderViewController : UIViewController <UITableViewDelegate, UITableViewDataSource>
 - (UITableView *)tableView;
@@ -2171,6 +2173,7 @@ static const void *kYMOverlayMoveInFlightKey = &kYMOverlayMoveInFlightKey;
     if ([buttonID isEqualToString:@"loop.video"]) return LOC(@"LOOP_BUTTON");
     if ([buttonID isEqualToString:@"caption.video"]) return LOC(@"CAPTION_BUTTON");
     if ([buttonID isEqualToString:@"sleep.timer"]) return LOC(@"SLEEP_TIMER");
+    if ([buttonID isEqualToString:@"pip.video"]) return LOC(@"PIP_BUTTON");
     return buttonID;
 }
 
@@ -2197,6 +2200,7 @@ static const void *kYMOverlayMoveInFlightKey = &kYMOverlayMoveInFlightKey;
     else if ([buttonID isEqualToString:@"loop.video"]) symbol = @"repeat";
     else if ([buttonID isEqualToString:@"caption.video"]) symbol = @"captions.bubble";
     else if ([buttonID isEqualToString:@"sleep.timer"]) symbol = @"moon";
+    else if ([buttonID isEqualToString:@"pip.video"]) symbol = @"pip";
 
     UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium];
     return [[UIImage systemImageNamed:symbol withConfiguration:config] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
@@ -2467,12 +2471,16 @@ static const void *kYMOverlayMoveInFlightKey = &kYMOverlayMoveInFlightKey;
     // These buttons are controlled by their own settings, so their switches are
     // locked. Set enabled explicitly (cells are reused) or a locked switch would
     // leave a regular button's toggle disabled.
+    // pip.video is locked while the PiP feature itself is disabled; its stored
+    // flag is kept intact so it returns when EnablePiP is turned back on.
+    BOOL isPipLocked = [buttonID isEqualToString:@"pip.video"] && !IS_ENABLED(EnablePiP);
     BOOL isExternallyManaged = [buttonID isEqualToString:@"download.video"]
         || [buttonID isEqualToString:@"sponsorblock.toggle"]
-        || [buttonID isEqualToString:@"sleep.timer"];
+        || [buttonID isEqualToString:@"sleep.timer"]
+        || isPipLocked;
     sw.enabled = !isExternallyManaged;
 
-    sw.on = enabled;
+    sw.on = isPipLocked ? NO : enabled;
     objc_setAssociatedObject(sw, kYMSwitchKeyAssoc, buttonID, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     UIImageSymbolConfiguration *arrowConfig = [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold];
@@ -2486,6 +2494,12 @@ static const void *kYMOverlayMoveInFlightKey = &kYMOverlayMoveInFlightKey;
 - (void)buttonToggleChanged:(UISwitch *)sender {
     NSString *buttonID = objc_getAssociatedObject(sender, kYMSwitchKeyAssoc);
     if (!buttonID) return;
+
+    // Mirror the Manage Tabs download row: revert a locked switch and store nothing.
+    if ([buttonID isEqualToString:@"pip.video"] && !IS_ENABLED(EnablePiP)) {
+        sender.on = NO;
+        return;
+    }
 
     NSMutableDictionary *entry = nil;
     for (NSMutableDictionary *d in self.buttonData) {
