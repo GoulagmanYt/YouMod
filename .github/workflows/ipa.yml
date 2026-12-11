@@ -36,12 +36,6 @@ on:
         required: false
         type: string
 
-      youpip:
-        description: "Integrate YouPiP"
-        default: true
-        required: false
-        type: boolean
-
       ytuhd:
         description: "Integrate YTUHD"
         default: true
@@ -130,7 +124,7 @@ jobs:
       - name: Hide Sensitive Inputs
         uses: levibostian/action-hide-sensitive-inputs@v1
         with:
-          exclude_inputs: bundle_id,display_name,icon_url,youpip,ytuhd,ryd,abconfig,ytweaks,youslider,gonerino,demc,volboost,repo,branch,youquality,ytshare,minimalnav,iosgridview
+          exclude_inputs: bundle_id,display_name,icon_url,ytuhd,ryd,abconfig,ytweaks,youslider,gonerino,demc,volboost,repo,branch,youquality,ytshare,minimalnav,iosgridview
 
       - name: Install Dependencies
         run: |
@@ -249,10 +243,6 @@ jobs:
           git sparse-checkout set --no-cone OpenYouTubeSafariExtension.appex
           git checkout --quiet
           mv *.appex ${{ github.workspace }}
-
-      - name: Clone YouPiP
-        if: ${{ inputs.youpip }}
-        run: git clone --quiet --depth=1 https://github.com/PoomSmart/YouPiP.git
     
       - name: Clone YTUHD
         if: ${{ inputs.ytuhd }}
@@ -266,7 +256,7 @@ jobs:
         run: git clone --quiet --depth=1 https://github.com/PoomSmart/YouGroupSettings.git
            
       - name: Clone YTVideoOverlay
-        if: ${{ inputs.youpip || inputs.ytuhd || inputs.youquality }}
+        if: ${{ inputs.ytuhd || inputs.youquality }}
         run: git clone --quiet --depth=1 https://github.com/PoomSmart/YTVideoOverlay.git
           
       - name: Clone YTABConfig
@@ -321,13 +311,6 @@ jobs:
           make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
           mv packages/*.deb ${{ github.workspace }}/youmod.deb
 
-      - name: Build YouPiP
-        if: ${{ inputs.youpip }}
-        run: |
-          cd YouPiP
-          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
-          mv packages/*.deb ${{ github.workspace }}/youpip.deb
-
       - name: Build YTUHD
         if: ${{ inputs.ytuhd }}
         run: |
@@ -351,7 +334,7 @@ jobs:
           mv packages/*.deb ${{ github.workspace }}/ygs.deb
 
       - name: Build YTVideoOverlay
-        if: ${{ inputs.youpip || inputs.ytuhd || inputs.youquality }}
+        if: ${{ inputs.ytuhd || inputs.youquality }}
         run: |
           cd YTVideoOverlay
           make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
@@ -457,6 +440,15 @@ jobs:
             ytextracted/Payload/YouTube.app/YouTube \
             stage.ipa \
             "YouMod_${{ env.YT_VERSION }}_v${{ env.YOUMOD_VERSION }}.ipa"
+
+      - name: Remove App Store DRM leftovers (SC_Info)
+        run: |
+          ipa="YouMod_${{ env.YT_VERSION }}_v${{ env.YOUMOD_VERSION }}.ipa"
+          zip -d "$ipa" 'Payload/*.app/SC_Info/*' || [ $? -eq 12 ] # 12: nothing to remove
+          if unzip -Z1 "$ipa" | grep -qE '^Payload/[^/]+\.app/SC_Info/'; then
+            echo "::error::SC_Info is still in $ipa"
+            exit 1
+          fi
 
       - name: Create a Draft Release
         uses: softprops/action-gh-release@v3
