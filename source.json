@@ -8,19 +8,19 @@
       "bundleIdentifier": "com.google.ios.youtube",
       "developerName": "GoulagmanYt",
       "subtitle": "YouTube + YouMod",
-      "localizedDescription": "YouTube 21.46.3 + YouMod 0.0.0-dev",
+      "localizedDescription": "YouTube 21.46.3 + YouMod 2.1",
       "iconURL": "https://raw.githubusercontent.com/GoulagmanYt/YouMod/sidestore/Icon.png",
-      "version": "21.46.3.40",
-      "versionDate": "2026-12-15",
-      "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa40/YouMod_21.46.3_v0.0.0-dev.ipa",
-      "size": 158581221,
+      "version": "21.46.3.41",
+      "versionDate": "2026-12-16",
+      "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa41/YouMod_21.46.3_v2.1.ipa",
+      "size": 158593745,
       "versions": [
         {
-          "version": "21.46.3.40",
-          "date": "2026-12-15",
-          "localizedDescription": "YouTube 21.46.3 + YouMod 0.0.0-dev",
-          "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa40/YouMod_21.46.3_v0.0.0-dev.ipa",
-          "size": 158581221,
+          "version": "21.46.3.41",
+          "date": "2026-12-16",
+          "localizedDescription": "YouTube 21.46.3 + YouMod 2.1",
+          "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa41/YouMod_21.46.3_v2.1.ipa",
+          "size": 158593745,
           "minOSVersion": "14.0"
         }
       ]
