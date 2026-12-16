@@ -426,14 +426,6 @@ void YouModApplyPrevNextReplacement(YTMainAppControlsOverlayView *overlay) {
     [YouModPrevNextReplacement applyToOverlay:overlay];
 }
 
-@interface WatchTimestampView : UIView
-@property (nonatomic, assign, readonly) YTLabel *durationLabel;
-@end
-
-@interface YTInlinePlayerBarContainerView ()
-@property (nonatomic, assign, readonly) WatchTimestampView *timestampGestureView;
-@end
-
 static YTLabel *YouModPlayerBarDurationLabel(YTInlinePlayerBarContainerView *playerBar) {
     if ([playerBar respondsToSelector:@selector(durationLabel)]) return playerBar.durationLabel;
     else if ([playerBar respondsToSelector:@selector(timestampGestureView)]) {
@@ -1036,17 +1028,13 @@ static BOOL YMWatchTransitionIsFromShorts(YTWatchController *watchController) {
 
 %group PlaybackRateLimit
 %hook YTIPlayerHotConfig
-%new(f@:)
-- (float)maximumPlaybackRate {
-    return 10.0;
-}
+%new
+- (float)maximumPlaybackRate { return 10.0; }
 %end
 
 %hook YTIGranularVariableSpeedConfig
-%new(d@:)
-- (int)maximumPlaybackRate {
-    return 10.0 * 100;
-}
+%new
+- (int)maximumPlaybackRate { return 1000; }
 %end
 %end
 

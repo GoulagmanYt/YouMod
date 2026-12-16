@@ -1,6 +1,8 @@
 #import "Headers.h"
 #import <objc/message.h>
 
+extern UIColor *YMOLEDDynamicColor(UIView *view, UIColor *lightColor);
+
 static const void *kYMLiquidGlassBackdropKey = &kYMLiquidGlassBackdropKey;
 
 // sdk check for older yt versions: below 26 there is no Liquid Glass, so
@@ -14,6 +16,15 @@ BOOL YMHostBundleSupportsLiquidGlass(void) {
                     [platformVersion compare:@"26.0" options:NSNumericSearch] != NSOrderedAscending;
     });
     return supported;
+}
+
+// Whether the liquid-glass feature is actually in play: the same condition that
+// loads the Glass group below. Shared so other theming (the OLED black theme)
+// can stay out of its way.
+BOOL YouModLiquidGlassActive(void) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    if ([defaults objectForKey:LiquidGlass] == nil) [defaults registerDefaults:@{LiquidGlass: @YES}];
+    return YMHostBundleSupportsLiquidGlass() && [defaults boolForKey:LiquidGlass];
 }
 
 static UIVisualEffect *YMCreateSystemBarGlassEffect(void) {
@@ -236,6 +247,59 @@ void YouModApplyLiquidGlassToView(UIView *view, BOOL wantsBackground) {
     %orig;
 }
 %end
+
+%hook GOOPopoverView
+- (void)setBackgroundColor:(UIColor *)color { %orig([UIColor clearColor]); }
+%end
+
+%hook YTActionSheetHeaderView
+- (void)setBackgroundColor:(UIColor *)color { %orig([UIColor clearColor]); }
+%end
+
+%hook GOOShrinkWrapView
+- (void)didMoveToWindow {
+    %orig;
+    [self avkit_setGlassBackgroundStyle:2];
+}
+%end
+
+%hook YTContextualSheetView
+- (void)didMoveToWindow {
+    %orig;
+    [self avkit_setGlassBackgroundStyle:2];
+}
+%end
+%end
+
+// Shared dialog/sheet hooks for both Liquid Glass and OLEDTheme so each class is only hooked once.
+%group DialogAppearance
+%hook YTContextualWrapView
+- (void)setBackgroundColor:(UIColor *)color {
+    if (YouModLiquidGlassActive()) return %orig([UIColor clearColor]);
+    %orig(YMOLEDDynamicColor(self, [UIColor whiteColor]));
+}
+%end
+
+%hook YTDialogContainerScrollView
+- (void)setBackgroundColor:(UIColor *)color {
+    if (YouModLiquidGlassActive()) return %orig([UIColor clearColor]);
+    %orig(YMOLEDDynamicColor(self, [UIColor whiteColor]));
+}
+- (void)willMoveToSuperview:(UIView *)view {
+    %orig;
+    if (view && ![view isKindOfClass:%c(GOOShrinkWrapView)] && ![view isKindOfClass:%c(YTContextualWrapView)]) [self avkit_setGlassBackgroundStyle:2];
+}
+%end
+
+%hook GOODialogView
+- (void)setBackgroundColor:(UIColor *)color {
+    if (YouModLiquidGlassActive()) {
+        if ([self.superview isKindOfClass:%c(YTAlertView)] && self.extraContentView.subviews.count == 0) [self avkit_setGlassBackgroundStyle:2]; 
+        return %orig([UIColor clearColor]);
+    }
+    %orig(YMOLEDDynamicColor(self, [UIColor whiteColor]));
+}
+%end
 %end
 
 %ctor {
@@ -243,5 +307,6 @@ void YouModApplyLiquidGlassToView(UIView *view, BOOL wantsBackground) {
         LiquidGlass: @YES
     }];
     %init;
-    if (YMHostBundleSupportsLiquidGlass() && IS_ENABLED(LiquidGlass)) %init(Glass);
+    if (YouModLiquidGlassActive()) %init(Glass);
+    if (YouModLiquidGlassActive() || IS_ENABLED(OLEDTheme)) %init(DialogAppearance);
 }
