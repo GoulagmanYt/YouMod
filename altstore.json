@@ -11,22 +11,22 @@
       "subtitle": "YouTube + YouMod",
       "localizedDescription": "YouTube 21.46.3 + YouMod 2.1",
       "iconURL": "https://raw.githubusercontent.com/Tonwalter888/YouMod/main/Icon.png",
-      "version": "21.46.3.45",
+      "version": "21.46.3.46",
       "versionDate": "2026-12-19",
       "versionDescription": "YouTube 21.46.3 + YouMod 2.1",
-      "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa45/YouMod_21.46.3_v2.1.ipa",
-      "size": 158594291,
+      "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa46/YouMod_21.46.3_v2.1.ipa",
+      "size": 158594180,
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
       "versions": [
         {
-          "version": "21.46.3.45",
+          "version": "21.46.3.46",
           "date": "2026-12-19",
           "localizedDescription": "YouTube 21.46.3 + YouMod 2.1",
-          "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa45/YouMod_21.46.3_v2.1.ipa",
-          "size": 158594291,
+          "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa46/YouMod_21.46.3_v2.1.ipa",
+          "size": 158594180,
           "minOSVersion": "14.0"
         }
       ]
