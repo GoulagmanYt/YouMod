@@ -1,0 +1,130 @@
+name: Publish AltStore source
+
+# Runs after "Publish SideStore source" succeeds (that workflow publishes the draft release
+# and removes the older ones), then regenerates altstore.json on the "altstore" branch
+# from the latest published release.
+# Source URL:
+#   https://raw.githubusercontent.com/<your-user>/YouMod/altstore/altstore.json
+
+on:
+  workflow_run:
+    workflows: ["Publish SideStore source"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (empty = latest release)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-altstore-source
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Fetch the published release
+        run: |
+          set -euo pipefail
+          if [ -n "${TAG:-}" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          else
+            gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json
+          fi
+          echo "TAG=$(jq -r .tag_name release.json)" >> "$GITHUB_ENV"
+
+      - name: Prepare altstore branch
+        run: |
+          set -euo pipefail
+          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone --quiet --depth=1 --branch altstore "$REMOTE" out 2>/dev/null; then
+            mkdir out
+            git -C out init --quiet -b altstore
+            git -C out remote add origin "$REMOTE"
+          fi
+
+      - name: Generate altstore.json
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from urllib.parse import quote
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          owner = repo.split("/")[0]
+          rel = json.load(open("release.json"))
+
+          asset = next(a for a in rel["assets"] if a["name"].endswith(".ipa"))
+          m = re.match(r"YouMod_(?P<yt>\S+?)_v(?P<ym>\S+)\s+\((?P<run>\d+)\)\s*$", rel.get("name") or "")
+          if m:
+              yt, ym, run = m["yt"], m["ym"], m["run"]
+          else:
+              yt, ym, run = "0", "0", str(rel["id"])
+
+          # YouTube + build run number: matches the CFBundleShortVersionString stamped by cyan in ipa.yml
+          # (-v "${YT_VERSION}.${GITHUB_RUN_NUMBER}"), so AltStore detects updates and clears the badge once installed.
+          version = f"{yt}.{run}"
+          url = f"https://github.com/{repo}/releases/download/{quote(rel['tag_name'])}/{quote(asset['name'])}"
+          date = rel["published_at"][:10]
+          desc = f"YouTube {yt} + YouMod {ym}"
+          if os.path.isfile("out/Icon.png"):
+              icon_url = f"https://raw.githubusercontent.com/{repo}/altstore/Icon.png"
+          else:
+              icon_url = "https://raw.githubusercontent.com/Tonwalter888/YouMod/main/Icon.png"
+
+          app = {
+              "name": "YouTube (YouMod)",
+              "bundleIdentifier": "com.google.ios.youtube",
+              "developerName": owner,
+              "subtitle": "YouTube + YouMod",
+              "localizedDescription": desc,
+              "iconURL": icon_url,
+              # AltStore classic expects these fields (older format)...
+              "version": version,
+              "versionDate": date,
+              "versionDescription": desc,
+              "downloadURL": url,
+              "size": asset["size"],
+              "appPermissions": {"entitlements": [], "privacy": {}},
+              # ... and the newer "versions" format
+              "versions": [{
+                  "version": version,
+                  "date": date,
+                  "localizedDescription": desc,
+                  "downloadURL": url,
+                  "size": asset["size"],
+                  "minOSVersion": "14.0",
+              }],
+          }
+          source = {
+              "name": "YouMod",
+              "identifier": f"io.github.{owner.lower()}.youmod.altstore",
+              "subtitle": "Automatic YouMod builds",
+              "sourceURL": f"https://raw.githubusercontent.com/{repo}/altstore/altstore.json",
+              "apps": [app],
+              "news": [],
+          }
+          with open("out/altstore.json", "w") as f:
+              json.dump(source, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          print(json.dumps(source, indent=2, ensure_ascii=False))
+          PY
+
+      - name: Push altstore.json
+        working-directory: out
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add altstore.json
+          git diff --cached --quiet || git commit --quiet -m "Update AltStore source ($TAG)"
+          git push origin HEAD:altstore
+          echo "Source: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/altstore/altstore.json" >> "$GITHUB_STEP_SUMMARY"
