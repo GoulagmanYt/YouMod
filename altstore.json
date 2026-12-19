@@ -1,0 +1,36 @@
+{
+  "name": "YouMod",
+  "identifier": "io.github.goulagmanyt.youmod.altstore",
+  "subtitle": "Automatic YouMod builds",
+  "sourceURL": "https://raw.githubusercontent.com/GoulagmanYt/YouMod/altstore/altstore.json",
+  "apps": [
+    {
+      "name": "YouTube (YouMod)",
+      "bundleIdentifier": "com.google.ios.youtube",
+      "developerName": "GoulagmanYt",
+      "subtitle": "YouTube + YouMod",
+      "localizedDescription": "YouTube 21.46.3 + YouMod 2.1",
+      "iconURL": "https://raw.githubusercontent.com/Tonwalter888/YouMod/main/Icon.png",
+      "version": "21.46.3.45",
+      "versionDate": "2026-12-19",
+      "versionDescription": "YouTube 21.46.3 + YouMod 2.1",
+      "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa45/YouMod_21.46.3_v2.1.ipa",
+      "size": 158594291,
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "versions": [
+        {
+          "version": "21.46.3.45",
+          "date": "2026-12-19",
+          "localizedDescription": "YouTube 21.46.3 + YouMod 2.1",
+          "downloadURL": "https://github.com/GoulagmanYt/YouMod/releases/download/youmod-ipa45/YouMod_21.46.3_v2.1.ipa",
+          "size": 158594291,
+          "minOSVersion": "14.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
