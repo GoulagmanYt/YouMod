@@ -115,7 +115,7 @@ concurrency:
 jobs:
   build:
     name: Build IPA with tweaks
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: write
@@ -126,13 +126,13 @@ jobs:
         with:
           exclude_inputs: bundle_id,display_name,icon_url,ytuhd,ryd,abconfig,ytweaks,youslider,gonerino,demc,volboost,repo,branch,youquality,ytshare,minimalnav,iosgridview
 
-      - name: Install Dependencies
+      - name: Install Linux build dependencies
         run: |
-          brew install make ldid gnu-sed autoconf automake libtool pkg-config wget
-          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
-          echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> $GITHUB_PATH
-          echo "THEOS=${{ github.workspace }}/theos" >> $GITHUB_ENV
-          
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install ldid
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
+
       - name: Download IPA
         env:
           IPA_URL: ${{ inputs.ipa_url || secrets.IPA_URL }}
@@ -170,12 +170,7 @@ jobs:
             exit 1
           fi
 
-      - name: Install Go
-        if: ${{ inputs.gonerino }}
-        run: brew install go
-
-      # Original from YTweaks
-      - name: Get tweaks commit
+      - name: Get Theos commit
         run: |
           get_commit_hash() {
             local repo_url=$1
@@ -184,14 +179,13 @@ jobs:
           echo "THEOS_COMMIT=$(get_commit_hash "https://github.com/roothide/theos")" >> $GITHUB_ENV
 
       - name: Cache Theos
-        id: cache-theos
         uses: actions/cache@v6
         with:
           path: theos
-          key: 16.5-SDK-${{ env.THEOS_COMMIT }}
+          key: linux-16.5-SDK-${{ env.THEOS_COMMIT }}
 
       - name: Setup Theos
-        if: ${{ steps.cache-theos.outputs.cache-hit != 'true' }}
+        # Even with a cached toolchain, the runner needs the Linux system libraries.
         uses: Randomblock1/theos-action@v1
         with:
           theos-src: 'https://github.com/roothide/theos'
@@ -222,7 +216,7 @@ jobs:
           fi
 
       - name: Fix Theos od broken pipe issue
-        run: sed -i '' 's/od -c "$i" | head/od -c "$i" 2>\/dev\/null | head/g' "$THEOS/bin/convert_xml_plist.sh" 2>/dev/null || sed -i 's/od -c "$i" | head/od -c "$i" 2>\/dev\/null | head/g' "$THEOS/bin/convert_xml_plist.sh" || true
+        run: sed -i 's/od -c "$i" | head/od -c "$i" 2>\/dev\/null | head/g' "$THEOS/bin/convert_xml_plist.sh"
 
       - name: Install cyan
         run: |
@@ -244,10 +238,15 @@ jobs:
           git checkout --quiet
           mv *.appex ${{ github.workspace }}
     
-      - name: Clone YTUHD
+      # Use the same sideload build as upstream for the video codecs.
+      - name: Download YTUHD
         if: ${{ inputs.ytuhd }}
-        run: git clone --quiet --depth=1 --recurse-submodules https://github.com/PoomSmart/YTUHD.git
-           
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download nightly --repo ZomkaDEV/YTUHD-builder --pattern '*_sideload.deb' --output ytuhd.deb
+          dpkg-deb --info ytuhd.deb
+
       - name: Clone Return-YouTube-Dislikes
         if: ${{ inputs.ryd }}
         run: git clone --quiet --depth=1 https://github.com/PoomSmart/Return-YouTube-Dislikes.git
@@ -311,15 +310,6 @@ jobs:
           make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
           mv packages/*.deb ${{ github.workspace }}/youmod.deb
 
-      - name: Build YTUHD
-        if: ${{ inputs.ytuhd }}
-        run: |
-          cd YTUHD
-          brew install meson ninja
-          make libvpx dav1d
-          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless SIDELOAD=1
-          mv packages/*.deb ${{ github.workspace }}/ytuhd.deb
-
       - name: Build Return-YouTube-Dislikes
         if: ${{ inputs.ryd }}
         run: |
@@ -357,7 +347,7 @@ jobs:
         if: ${{ inputs.demc }}
         run: |
           cd DontEatMyContent
-          sed -i '' 's/-fobjc-arc/-fobjc-arc -fcommon/' Makefile 2>/dev/null || sed -i 's/-fobjc-arc/-fobjc-arc -fcommon/' Makefile 2>/dev/null || true
+          sed -i 's/-fobjc-arc/-fobjc-arc -fcommon/' Makefile
           make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
           mv packages/*.deb ${{ github.workspace }}/demc.deb
 
@@ -449,6 +439,41 @@ jobs:
             echo "::error::SC_Info is still in $ipa"
             exit 1
           fi
+
+      - name: Verify selected tweaks in the final IPA
+        env:
+          EXPECTED_DYLIBS: >-
+            YouMod YouGroupSettings UncappedAVPlayer
+            ${{ inputs.ytuhd && 'YTUHD' || '' }}
+            ${{ (inputs.ytuhd || inputs.youquality) && 'YTVideoOverlay' || '' }}
+            ${{ inputs.youquality && 'YouQuality' || '' }}
+            ${{ inputs.abconfig && 'YTABConfig' || '' }}
+            ${{ inputs.ryd && 'YouTubeDislikesReturn' || '' }}
+            ${{ inputs.demc && 'DontEatMyContent' || '' }}
+            ${{ inputs.youslider && 'YouSlider libcolorpicker' || '' }}
+            ${{ inputs.ytweaks && 'YTweaks' || '' }}
+            ${{ inputs.gonerino && 'Gonerino' || '' }}
+            ${{ inputs.ytshare && 'YouTubeNativeShare' || '' }}
+            ${{ inputs.volboost && 'VolumeBoostYT' || '' }}
+            ${{ inputs.minimalnav && 'MinimalNav' || '' }}
+            ${{ inputs.iosgridview && 'IOSGridView' || '' }}
+        run: |
+          python3 - "YouMod_${YT_VERSION}_v${YOUMOD_VERSION}.ipa" <<'PY'
+          import os, sys, zipfile
+
+          tweaks = os.environ["EXPECTED_DYLIBS"].split()
+          required = [f"Frameworks/{name}.dylib" for name in tweaks]
+          required += ["PlugIns/OpenYouTubeSafariExtension.appex/Info.plist",
+                       "Frameworks/ffmpegkit.framework/ffmpegkit"]
+          if "YouSlider" in tweaks:
+              required.append("Frameworks/Alderis.framework/Alderis")
+          with zipfile.ZipFile(sys.argv[1]) as ipa:
+              files = {f.filename for f in ipa.infolist() if f.file_size}
+          missing = [p for p in required if "Payload/YouTube.app/" + p not in files]
+          if missing:
+              sys.exit("Missing IPA components: " + ", ".join(missing))
+          print("Verified:", ", ".join(tweaks))
+          PY
 
       - name: Create a Draft Release
         uses: softprops/action-gh-release@v3
