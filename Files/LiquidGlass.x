@@ -12,8 +12,9 @@ BOOL YMHostBundleSupportsLiquidGlass(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         NSString *platformVersion = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"DTPlatformVersion"];
-        supported = platformVersion != nil &&
-                    [platformVersion compare:@"26.0" options:NSNumericSearch] != NSOrderedAscending;
+        // Not @available: it fails to link on some Linux toolchains.
+        supported = [NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){26, 0, 0}] &&
+                    platformVersion != nil && [platformVersion compare:@"26.0" options:NSNumericSearch] != NSOrderedAscending;
     });
     return supported;
 }
@@ -175,6 +176,17 @@ void YouModApplyLiquidGlassToView(UIView *view, BOOL wantsBackground) {
 }
 %end
 
+%hook YTSearchViewControllerImpl
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    UIView *voiceView = [self valueForKey:@"_voiceButtonContainerView"];
+    for (UIView *sub in voiceView.subviews) {
+        if (![sub isKindOfClass:%c(UIButton)]) [sub removeFromSuperview];
+        else YouModApplyLiquidGlassToView(sub, YES);
+    }
+}
+%end
+
 %hook YTSearchBarView
 - (void)setBackgroundColor:(UIColor *)color {
     YouModApplyLiquidGlassToView(self, YES);
@@ -308,21 +320,15 @@ void YouModApplyLiquidGlassToView(UIView *view, BOOL wantsBackground) {
 }
 - (void)willMoveToSuperview:(UIView *)view {
     %orig;
-    if (view && ![view isKindOfClass:%c(GOOShrinkWrapView)] && ![view isKindOfClass:%c(YTContextualWrapView)]) [self avkit_setGlassBackgroundStyle:2];
+    if (YouModLiquidGlassActive() && view && [view isKindOfClass:%c(YTDraggableView)]) [self avkit_setGlassBackgroundStyle:2];
 }
 %end
 
 %hook GOODialogView
 - (void)setBackgroundColor:(UIColor *)color {
-    if (YouModLiquidGlassActive()) {
-        if ([self.superview isKindOfClass:%c(YTAlertView)]) {
-            NSArray *extraContent = self.extraContentView.subviews;
-            if (extraContent.count == 0 || ![extraContent.firstObject isKindOfClass:%c(YTELMView)]) [self avkit_setGlassBackgroundStyle:2]; 
-            else return %orig;
-        }
-        return %orig([UIColor clearColor]);
-    }
-    %orig(YMOLEDDynamicColor(self, [UIColor whiteColor]));
+    if (![self.superview isKindOfClass:%c(YTAlertView)] && YouModLiquidGlassActive()) color = [UIColor clearColor];
+    else if (color != [UIColor clearColor]) color = YMOLEDDynamicColor(self, [UIColor whiteColor]);
+    %orig(color);
 }
 %end
 %end

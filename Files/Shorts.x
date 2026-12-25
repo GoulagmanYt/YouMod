@@ -246,7 +246,7 @@ void YouModFilterShortsDisplayView(_ASDisplayView *view, NSString *iden) {
 %hook YTReelWatchPlaybackOverlayView
 - (void)layoutActionBar {
     %orig;
-    if (!IS_ENABLED(RemoveShortsLikeButton) && !IS_ENABLED(RemoveShortsCommentButton) && !IS_ENABLED(RemoveShortsShareButton) && !IS_ENABLED(RemoveShortsRemixButton) && !IS_ENABLED(RemoveShortsSoundMetadataButton) && !IS_ENABLED(RemoveShortsSaveButton)) return;
+    if (!IS_ENABLED(RemoveShortsLikeButton) && !IS_ENABLED(RemoveShortsCommentButton) && !IS_ENABLED(RemoveShortsShareButton) && !IS_ENABLED(RemoveShortsRemixButton) && !IS_ENABLED(RemoveShortsSoundMetadataButton) && !IS_ENABLED(RemoveShortsSaveButton) && !IS_ENABLED(RemoveShortsAskButton)) return;
     _ASDisplayView *view = nil;
     @try {
         view = [self valueForKey:@"_playerOverlayView"];
@@ -270,7 +270,7 @@ void YouModFilterShortsDisplayView(_ASDisplayView *view, NSString *iden) {
 %hook YTShortsContentPresenterView
 - (void)layoutSubviews {
     %orig;
-    if (!IS_ENABLED(RemoveShortsLikeButton) && !IS_ENABLED(RemoveShortsCommentButton) && !IS_ENABLED(RemoveShortsShareButton) && !IS_ENABLED(RemoveShortsRemixButton) && !IS_ENABLED(RemoveShortsSoundMetadataButton) && !IS_ENABLED(RemoveShortsSaveButton)) return;
+    if (!IS_ENABLED(RemoveShortsLikeButton) && !IS_ENABLED(RemoveShortsCommentButton) && !IS_ENABLED(RemoveShortsShareButton) && !IS_ENABLED(RemoveShortsRemixButton) && !IS_ENABLED(RemoveShortsSoundMetadataButton) && !IS_ENABLED(RemoveShortsSaveButton) && !IS_ENABLED(RemoveShortsAskButton)) return;
     _ASDisplayView *view = [self valueForKey:@"_overlayView"];
     _ASDisplayView *check = view;
     while (view.subviews.count == 1) view = view.subviews[0];
@@ -306,35 +306,30 @@ void YouModFilterShortsDisplayView(_ASDisplayView *view, NSString *iden) {
         }
     }
 }
-%new
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
-    if (gestureRecognizer == [self valueForKey:@"_pinchRecognizer"]) return NO;
-    return YES;
-}
-%new
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
-    if (gestureRecognizer == [self valueForKey:@"_pinchRecognizer"]) return YES;
-    return NO;
-}
 %end
 
 %hook YTReelFreeZoomOverlayView
-- (void)didMoveToWindow {
-    %orig;
-    if (IS_ENABLED(FullScreenShorts)) [self removeFromSuperview];
+- (void)didPinch:(UIPinchGestureRecognizer *)gesture { IS_ENABLED(FullScreenShorts) ?
+    [(YTPlayerView *)([[self._viewControllerForAncestor.parentViewController valueForKey:@"_player"] valueForKey:@"_view"]) didPinch:gesture] : %orig; 
 }
+- (void)didPan:(UIPanGestureRecognizer *)gesture { if (!IS_ENABLED(FullScreenShorts)) %orig; }
 %end
 
 %hook YTReelContentView
 %property (nonatomic, retain) UILongPressGestureRecognizer *YouModExitShortsOnlyGesture;
-- (void)setUpGestureRecognizers {
+- (void)didMoveToWindow {
     %orig;
     self.playbackOverlay.alpha = !isFullscreenEnabled;
-    if (isShortsOnlyOn && !self.YouModExitShortsOnlyGesture) {
-        self.YouModExitShortsOnlyGesture = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(YouModTurnOffShortsOnly:)];
-        self.YouModExitShortsOnlyGesture.numberOfTouchesRequired = 2;
-        self.YouModExitShortsOnlyGesture.minimumPressDuration = 0.5;
-        [self addGestureRecognizer:self.YouModExitShortsOnlyGesture];
+    if (isShortsOnlyOn) {
+        if (!self.YouModExitShortsOnlyGesture) {
+            self.YouModExitShortsOnlyGesture = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(YouModTurnOffShortsOnly:)];
+            self.YouModExitShortsOnlyGesture.numberOfTouchesRequired = 2;
+            self.YouModExitShortsOnlyGesture.minimumPressDuration = 0.5;
+            [self addGestureRecognizer:self.YouModExitShortsOnlyGesture];
+        }
+    } else if (self.YouModExitShortsOnlyGesture) {
+        [self removeGestureRecognizer:self.YouModExitShortsOnlyGesture];
+        self.YouModExitShortsOnlyGesture = nil;
     }
 }
 %new
@@ -352,14 +347,19 @@ void YouModFilterShortsDisplayView(_ASDisplayView *view, NSString *iden) {
 
 %hook YTReelContainerView
 %property (nonatomic, retain) UILongPressGestureRecognizer *YouModExitShortsOnlyGesture;
-- (void)setOverlayView:(UIView *)overlayView {
+- (void)didMoveToWindow {
     %orig;
-    if (overlayView) overlayView.alpha = !isFullscreenEnabled;
-    if (isShortsOnlyOn && !self.YouModExitShortsOnlyGesture) {
-        self.YouModExitShortsOnlyGesture = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(YouModTurnOffShortsOnly:)];
-        self.YouModExitShortsOnlyGesture.numberOfTouchesRequired = 2;
-        self.YouModExitShortsOnlyGesture.minimumPressDuration = 0.5;
-        [self addGestureRecognizer:self.YouModExitShortsOnlyGesture];
+    self.overlayView.alpha = !isFullscreenEnabled;
+    if (isShortsOnlyOn) {
+        if (!self.YouModExitShortsOnlyGesture) {
+            self.YouModExitShortsOnlyGesture = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(YouModTurnOffShortsOnly:)];
+            self.YouModExitShortsOnlyGesture.numberOfTouchesRequired = 2;
+            self.YouModExitShortsOnlyGesture.minimumPressDuration = 0.5;
+            [self addGestureRecognizer:self.YouModExitShortsOnlyGesture];
+        }
+    } else if (self.YouModExitShortsOnlyGesture) {
+        [self removeGestureRecognizer:self.YouModExitShortsOnlyGesture];
+        self.YouModExitShortsOnlyGesture = nil;
     }
 }
 %new
