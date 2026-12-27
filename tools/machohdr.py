@@ -345,57 +345,39 @@ def get_toolchain():
 def build_loader(frameworks):
     frameworks = Path(frameworks).resolve()
 
+    clang, sdk, toolchain = get_toolchain()
+
     source = (WORK / "TweakLoader.c").resolve()
     output = frameworks / LOADER
 
     source.write_text(TWEAKLOADER_C)
 
-    if sys.platform == "darwin":
-        print("  Clang: xcrun --sdk iphoneos clang", flush=True)
-        print("  Building TweakLoader.dylib...", flush=True)
+    env = os.environ.copy()
 
-        subprocess.run([
-            "xcrun",
-            "--sdk", "iphoneos",
-            "clang",
-            "-arch", "arm64",
-            "-dynamiclib",
-            "-O2",
-            "-miphoneos-version-min=14.0",
-            "-install_name", "@rpath/" + LOADER,
-            "-I", str(WORK.resolve()),
-            "-o", str(output),
-            str(source)
-        ], check=True)
-    else:
-        clang, sdk, toolchain = get_toolchain()
+    env["PATH"] = (
+        str(toolchain)
+        + os.pathsep
+        + env.get("PATH", "")
+    )
 
-        env = os.environ.copy()
+    env["SDKROOT"] = str(sdk)
 
-        env["PATH"] = (
-            str(toolchain)
-            + os.pathsep
-            + env.get("PATH", "")
-        )
+    print(f"  Clang: {clang}", flush=True)
+    print(f"  SDK: {sdk.name}", flush=True)
+    print("  Building TweakLoader.dylib...", flush=True)
 
-        env["SDKROOT"] = str(sdk)
-
-        print(f"  Clang: {clang}", flush=True)
-        print(f"  SDK: {sdk.name}", flush=True)
-        print("  Building TweakLoader.dylib...", flush=True)
-
-        subprocess.run([
-            str(clang),
-            "-target", "arm64-apple-ios14.0",
-            "-isysroot", str(sdk),
-            "-B" + str(toolchain),
-            "-dynamiclib",
-            "-O2",
-            "-install_name", "@rpath/" + LOADER,
-            "-I", str(WORK.resolve()),
-            "-o", str(output),
-            str(source)
-        ], env=env, check=True)
+    subprocess.run([
+        str(clang),
+        "-target", "arm64-apple-ios14.0",
+        "-isysroot", str(sdk),
+        "-B" + str(toolchain),
+        "-dynamiclib",
+        "-O2",
+        "-install_name", "@rpath/" + LOADER,
+        "-I", str(WORK.resolve()),
+        "-o", str(output),
+        str(source)
+    ], env=env, check=True)
 
     if not output.is_file():
         sys.exit("Failed to build TweakLoader.dylib")

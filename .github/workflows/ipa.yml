@@ -218,10 +218,10 @@ jobs:
       - name: Fix Theos od broken pipe issue
         run: sed -i 's/od -c "$i" | head/od -c "$i" 2>\/dev\/null | head/g' "$THEOS/bin/convert_xml_plist.sh"
 
-      - name: Install cyan
+      - name: Install Celadon
         run: |
-          pipx install https://github.com/asdfzxcvbn/pyzule-rw/archive/main.zip
-          pipx inject cyan Pillow
+          pipx install https://github.com/ZomkaDEV/celadon/archive/refs/heads/main.zip
+          pipx inject celadon Pillow
 
       - name: Checkout YouMod
         uses: actions/checkout@v7
@@ -289,7 +289,7 @@ jobs:
 
       - name: Clone VolumeBoostYT
         if: ${{ inputs.volboost }}
-        run: git clone --quiet --depth=1 https://github.com/VasirakCalgux/VolumeBoostYT.git
+        run: git clone --quiet --depth=1 https://github.com/irum0320/VolumeBoostYT.git
 
       - name: Clone YouQuality
         if: ${{ inputs.youquality }}
@@ -305,8 +305,21 @@ jobs:
 
       - name: Build YouMod
         run: |
+          set -euo pipefail
           cd YouMod
-          echo "YOUMOD_VERSION=$(grep '^Version:' control | cut -d ' ' -f2)" >> $GITHUB_ENV
+          YOUMOD_VERSION=$(perl -ne 'if (/^\s*#define\s+YouModVersion\s+@"([^"]+)"/) { print "$1\n"; exit }' Files/Headers.h)
+          if [ -z "$YOUMOD_VERSION" ]; then
+            YOUMOD_VERSION=$(grep -m1 '^Version:' control | cut -d ' ' -f2)
+          fi
+          test -n "$YOUMOD_VERSION" || { echo "::error::Unable to determine YouMod version"; exit 1; }
+          BUILD_ID="$(date -u +%Y.%-m.%-d)-${{ github.run_number }}"
+          SHA="$(git rev-parse HEAD)"
+          export BUILD_ID SHA
+          perl -pi -e 's/^Version:.*/Version: $ENV{BUILD_ID}/' control
+          perl -pi -e 's/(#define YouModBuildID @")[^"]*/$1$ENV{BUILD_ID}/; s/(#define YouModCommit @")[^"]*/$1$ENV{SHA}/' Files/Headers.h
+          echo "YOUMOD_VERSION=$YOUMOD_VERSION" >> "$GITHUB_ENV"
+          grep -E '^Version:' control
+          grep -E 'define YouMod(Version|BuildID|Commit)' Files/Headers.h
           make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
           mv packages/*.deb ${{ github.workspace }}/youmod.deb
 
@@ -418,9 +431,9 @@ jobs:
           if [ -d OpenYouTubeSafariExtension.appex ]; then
             tweaks=(OpenYouTubeSafariExtension.appex "${tweaks[@]}")
           fi
-          cyan -i youtube.ipa -o stage.ipa -uwef "${tweaks[@]}" -n "${{ inputs.display_name }}" -b "${{ inputs.bundle_id }}" -v "${{ env.YT_VERSION }}.${{ github.run_number }}" "${icon_args[@]}"
+          celadon -i youtube.ipa -o stage.ipa -uwef "${tweaks[@]}" -n "${{ inputs.display_name }}" -b "${{ inputs.bundle_id }}" -v "${{ env.YT_VERSION }}.${{ github.run_number }}" "${icon_args[@]}"
 
-      # The load commands injected by cyan (one per dylib) can exceed the padding of
+      # The load commands injected by celadon (one per dylib) can exceed the padding of
       # YouTube's Mach-O header (code starts at 0x4000) and overwrite its code -> SIGILL at launch.
       # We measure the room left; if it is negative, we replace all injected dylibs with
       # a single one (TweakLoader.dylib) that loads them at startup, and we restore the overwritten code.
@@ -463,8 +476,13 @@ jobs:
 
           tweaks = os.environ["EXPECTED_DYLIBS"].split()
           required = [f"Frameworks/{name}.dylib" for name in tweaks]
-          required += ["PlugIns/OpenYouTubeSafariExtension.appex/Info.plist",
-                       "Frameworks/ffmpegkit.framework/ffmpegkit"]
+          required += [
+              "PlugIns/OpenYouTubeSafariExtension.appex/Info.plist",
+              *(f"YouMod.bundle/{fw}.framework/{fw}" for fw in (
+                  "ffmpegkit", "libavcodec", "libavdevice", "libavfilter",
+                  "libavformat", "libavutil", "libswresample", "libswscale",
+              )),
+          ]
           if "YouSlider" in tweaks:
               required.append("Frameworks/Alderis.framework/Alderis")
           with zipfile.ZipFile(sys.argv[1]) as ipa:

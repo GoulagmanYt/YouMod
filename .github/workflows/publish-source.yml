@@ -88,7 +88,7 @@ jobs:
           else:
               yt, ym, run = "0", "0", str(rel["id"])
 
-          # YouTube + build run number: matches the CFBundleShortVersionString stamped by cyan in ipa.yml (-v "${YT_VERSION}.${GITHUB_RUN_NUMBER}"),
+          # YouTube + build run number: matches the CFBundleShortVersionString stamped by celadon in ipa.yml (-v "${YT_VERSION}.${GITHUB_RUN_NUMBER}"),
           # so SideStore detects updates and clears the update badge once installed.
           version = f"{yt}.{run}"
           url = f"https://github.com/{repo}/releases/download/{quote(rel['tag_name'])}/{quote(asset['name'])}"
